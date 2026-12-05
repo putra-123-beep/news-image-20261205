@@ -16,17 +16,25 @@ against the bundled PNG.
 import os
 from pathlib import Path
 
+ENTRY_FILENAME = "entry.png"
+DEFAULT_OUTPUT_DIR = "/output"
+OUTPUT_MODE = 0o644
+
+
+def _write_verified(target: Path, data: bytes) -> None:
+    """Write bytes to target and prove the copy is byte-for-byte identical."""
+    target.write_bytes(data)
+    os.chmod(target, OUTPUT_MODE)
+    assert target.read_bytes() == data, "output bytes differ from source"
+
 
 def run() -> Path:
     here = Path(__file__).resolve().parent
-    source = here / "entry.png"
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    source = here / ENTRY_FILENAME
+    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", DEFAULT_OUTPUT_DIR))
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "entry.png"
-    data = source.read_bytes()
-    target.write_bytes(data)
-    os.chmod(target, 0o644)
-    assert target.read_bytes() == data, "output bytes differ from source"
+    target = out_dir / ENTRY_FILENAME
+    _write_verified(target, source.read_bytes())
     return target
 
 
