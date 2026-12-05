@@ -1,7 +1,9 @@
 # The World in One Day — Saturday 5 December 2026
 
 A single front page that sums up the world's news on Saturday 5 December
-2026 — one image, 1024×1024 pixels, built from 40 real stories.
+2026 — one image, 1024×1024 pixels, built from 40 real stories. This is
+an entry for the make.fun competition "Sum up 5 December's world news in
+one image".
 
 ## What's on the page
 
