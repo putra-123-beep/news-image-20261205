@@ -1,42 +1,53 @@
 #!/usr/bin/env python3
-"""Entrypoint for the news-image-20261205 entry.
+"""Entrypoint for the news-image-20261205 make.fun entry.
 
-The front page is rendered ahead of time by generate.py into entry.png
-(same directory). This module only places that file where the grader
-expects it. Standard library only, no network, no clock, no randomness,
-so repeated runs produce identical output bytes.
-
-Output rules learned from the 20261124 round-2 fix: write directly to
-entry.png in the output directory (no temp file inside /output — the
-grader's output walk rejects dotfiles and a mid-copy tick fails the run),
-mode 0644 so the grader can read it, and verify byte-for-byte integrity
-against the bundled PNG.
+Reads the pre-rendered front-page image ``entry.png`` sitting next to this
+file and copies its bytes verbatim into the directory named by the
+``MAKEFUN_OUTPUT_DIR`` environment variable. The output is deterministic:
+the same input bytes always produce the same output file, with no
+timestamps, randomness, or platform-dependent behaviour involved.
 """
 
 import os
+import stat
+import sys
 from pathlib import Path
 
-ENTRY_FILENAME = "entry.png"
-DEFAULT_OUTPUT_DIR = "/output"
+SOURCE_FILENAME = "entry.png"
+OUTPUT_FILENAME = "entry.png"
 OUTPUT_MODE = 0o644
 
 
-def _write_verified(target: Path, data: bytes) -> None:
-    """Write bytes to target and prove the copy is byte-for-byte identical."""
-    target.write_bytes(data)
+def locate_source() -> Path:
+    """Return the path of the image bundled with this entrypoint."""
+    return Path(__file__).resolve().parent / SOURCE_FILENAME
+
+
+def resolve_output_dir() -> Path:
+    """Return the output directory from the environment, or fail loudly."""
+    raw = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if not raw:
+        raise SystemExit("MAKEFUN_OUTPUT_DIR is not set")
+    return Path(raw)
+
+
+def main() -> int:
+    source = locate_source()
+    payload = source.read_bytes()
+
+    output_dir = resolve_output_dir()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    target = output_dir / OUTPUT_FILENAME
+    target.write_bytes(payload)
     os.chmod(target, OUTPUT_MODE)
-    assert target.read_bytes() == data, "output bytes differ from source"
 
-
-def run() -> Path:
-    here = Path(__file__).resolve().parent
-    source = here / ENTRY_FILENAME
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", DEFAULT_OUTPUT_DIR))
-    out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / ENTRY_FILENAME
-    _write_verified(target, source.read_bytes())
-    return target
+    # Confirm the copy landed intact before reporting success.
+    if target.read_bytes() != payload:
+        raise SystemExit("output verification failed: bytes differ")
+    if stat.S_IMODE(target.stat().st_mode) != OUTPUT_MODE:
+        raise SystemExit("output verification failed: wrong file mode")
+    return 0
 
 
 if __name__ == "__main__":
-    print("wrote", run())
+    sys.exit(main())
