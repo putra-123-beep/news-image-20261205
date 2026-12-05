@@ -31,21 +31,23 @@ def resolve_output_dir() -> Path:
     return Path(raw)
 
 
+def write_verified(target: Path, payload: bytes) -> None:
+    """Write ``payload`` to ``target`` and confirm it landed intact."""
+    target.write_bytes(payload)
+    os.chmod(target, OUTPUT_MODE)
+    if target.read_bytes() != payload:
+        raise SystemExit("output verification failed: bytes differ")
+    if stat.S_IMODE(target.stat().st_mode) != OUTPUT_MODE:
+        raise SystemExit("output verification failed: wrong file mode")
+
+
 def main() -> int:
     source = locate_source()
     payload = source.read_bytes()
 
     output_dir = resolve_output_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
-    target = output_dir / OUTPUT_FILENAME
-    target.write_bytes(payload)
-    os.chmod(target, OUTPUT_MODE)
-
-    # Confirm the copy landed intact before reporting success.
-    if target.read_bytes() != payload:
-        raise SystemExit("output verification failed: bytes differ")
-    if stat.S_IMODE(target.stat().st_mode) != OUTPUT_MODE:
-        raise SystemExit("output verification failed: wrong file mode")
+    write_verified(output_dir / OUTPUT_FILENAME, payload)
     return 0
 
 
